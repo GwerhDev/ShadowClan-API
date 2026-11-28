@@ -1,5 +1,4 @@
 import { Router, type Request, type Response } from 'express';
-import { Types } from 'mongoose';
 import ShadowWar from '../../models/ShadowWar';
 import Clan from '../../models/Clan';
 import Character from '../../models/Character';
@@ -8,8 +7,9 @@ import Cycle from '../../models/Cycle';
 import ClanMembership from '../../models/ClanMembership';
 import { SHADOW_WAR, VIGIL_OF_BLADES, type SWKindConfig } from '../../helpers/activityKinds';
 import { message } from '../../messages';
-import { isSystemAdmin, resolveClanRead, getClanForActiveChar, isCharacterInClan, escapeRegex } from '../../helpers/clanScope';
+import { isSystemAdmin, resolveClanRead, getClanForActiveChar, escapeRegex } from '../../helpers/clanScope';
 import { handleError, parse } from '../../helpers/http';
+import { getClanRoster, canReceiveAttendance, markAttendance } from '../../helpers/attendance';
 import * as V from '../../validation/schemas';
 
 const router = Router();
@@ -97,27 +97,6 @@ function memberStats(
 
 function startOfDay(d: Date): Date {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
-}
-
-async function getClanRoster(clanId: Types.ObjectId | string) {
-  const clan = await Clan.findById(clanId).select('leader officer member');
-  if (!clan) return [] as Array<{ _id: unknown; name: string; currentClass?: string; role: 'leader' | 'officer' | 'member' }>;
-
-  const roleOrder: Record<string, number> = {};
-  const roleLabel: Record<string, 'leader' | 'officer' | 'member'> = {};
-  if (clan.leader) { const k = String(clan.leader); roleOrder[k] = 0; roleLabel[k] = 'leader'; }
-  for (const o of clan.officer ?? []) { const k = String(o); roleOrder[k] = 1; roleLabel[k] = 'officer'; }
-  for (const m of clan.member ?? []) { const k = String(m); roleOrder[k] = 2; roleLabel[k] = 'member'; }
-  const allIds = Object.keys(roleLabel);
-
-  const chars = await Character.find({ _id: { $in: allIds } }).select('name currentClass resonance score armor armorPenetration power resistance memberStatus').lean();
-  chars.sort((a, b) => {
-    const ra = roleOrder[String(a._id)] ?? 2;
-    const rb = roleOrder[String(b._id)] ?? 2;
-    return ra !== rb ? ra - rb : a.name.localeCompare(b.name);
-  });
-
-  return chars.map(c => ({ ...c, role: roleLabel[String(c._id)] ?? 'member' }));
 }
 
 // ── Attendance summary for all members of a clan (30/60/90/último ciclo) ────
@@ -294,18 +273,14 @@ router.patch(`/${path}/:shadowWarId/members/:memberId`, async (req: Request, res
     const clanId = await getClanForActiveChar(req.user!, characterId);
     if (clanId === false) { res.status(403).json({ message: message.admin.permissionDenied }); return; }
     if (clanId && String(sw.clan ?? '') !== String(clanId)) { res.status(403).json({ message: message.admin.permissionDenied }); return; }
-    if (!(await isCharacterInClan(String(req.params.memberId), sw.clan))) {
-      // Exmiembros: se permite si tuvo membresía en el clan (historial).
-      const pastMember = await ClanMembership.exists({ clan: sw.clan, character: req.params.memberId });
-      if (!pastMember) { res.status(400).json({ message: 'El personaje no pertenece al clan.' }); return; }
+    const memberId = String(req.params.memberId);
+    // Exmiembros: se permite si tuvo membresía en el clan (historial).
+    if (!(await canReceiveAttendance(memberId, sw.clan))) {
+      res.status(400).json({ message: 'El personaje no pertenece al clan.' }); return;
     }
 
-    const record = await Attendance.findOneAndUpdate(
-      { shadowWar: sw._id, character: req.params.memberId },
-      { attended, clan: sw.clan, date: sw.date, markedBy: req.user!._id, activityType: cfg.kind },
-      { upsert: true, new: true },
-    );
-    res.status(200).json({ character: req.params.memberId, attended: record.attended });
+    const saved = await markAttendance(sw, memberId, attended, req.user!._id, cfg.kind);
+    res.status(200).json({ character: memberId, attended: saved });
   } catch (err) { handleError(res, err); }
 });
 }

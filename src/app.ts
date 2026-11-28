@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 import cookieParser from 'cookie-parser';
 import { privateSecret, allowedOriginList } from './config';
 import routes from './routes';
+import { oauthRouter } from './oauth';
 import { errorMiddleware } from './helpers/http';
 
 import type { IUser } from './types';
@@ -67,6 +68,8 @@ passport.deserializeUser((data: unknown, done) => {
   done(null, data as IUser);
 });
 
+// OAuth 2.1 para conectores MCP (debe ir en la raíz: /.well-known/*, /authorize, /token, /register, /revoke).
+app.use(oauthRouter);
 app.use('/', routes);
 
 // Errores no capturados en las rutas (y JSON malformado del body parser) → formato único.

@@ -27,6 +27,9 @@ import characterCreationRequest from '../controllers/character-creation-request'
 import clanCreationRequest      from '../controllers/clan-creation-request';
 import clanClaimRequest         from '../controllers/clan-claim-request';
 import raffle                   from '../controllers/raffle';
+import agentToken               from '../controllers/agent-token';
+import mcp                      from '../mcp/router';
+import oauthAuthorization       from '../controllers/oauth-authorization';
 
 const router = Router();
 
@@ -58,5 +61,9 @@ router.use('/character-creation-request',  characterCreationRequest);
 router.use('/clan-creation-request',       clanCreationRequest);
 router.use('/clan-claim-request',          clanClaimRequest);
 router.use('/raffle',                      raffle);
+router.use('/agent-token',                 agentToken);
+// Servidor MCP para agentes de IA (auth propia con token de agente).
+router.use('/mcp',                         mcp);
+router.use('/oauth-authorization',         oauthAuthorization);
 
 export default router;

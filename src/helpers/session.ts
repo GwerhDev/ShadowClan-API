@@ -3,6 +3,8 @@ import type { Request, Response, CookieOptions } from 'express';
 import type { Types } from 'mongoose';
 import Session from '../models/Session';
 import { createAccessToken } from '../integrations/jwt';
+import { revokeUserAgentTokens } from './agentToken';
+import { revokeUserOAuthGrants } from '../oauth/provider';
 
 // Sesiones con refresh token:
 //  - u_tkn  : access token (JWT) de vida corta; lo leen los middlewares en cada request.
@@ -125,7 +127,11 @@ export async function endSession(req: Request, res: Response): Promise<void> {
   clearAuthCookies(res);
 }
 
-/** Revoca todas las sesiones de un usuario (desactivación, borrado de cuenta). */
+/** Revoca todas las sesiones de un usuario (desactivación, borrado de cuenta), incluidos sus tokens de agente y conectores OAuth. */
 export async function revokeUserSessions(userId: Types.ObjectId | string): Promise<void> {
-  await Session.deleteMany({ user: userId });
+  await Promise.all([
+    Session.deleteMany({ user: userId }),
+    revokeUserAgentTokens(userId),
+    revokeUserOAuthGrants(userId),
+  ]);
 }

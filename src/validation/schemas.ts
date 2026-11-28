@@ -188,3 +188,8 @@ export const raffleDraw = z.object({
   message: 'Hay más premios que participantes: cada persona puede ganar un solo premio.',
   path: ['prizeIds'],
 });
+
+export const agentTokenCreate = z.object({
+  name: z.string().trim().min(1, 'El nombre es requerido.').max(60),
+  days: z.number().int().min(1).max(365).optional(),
+});

@@ -15,6 +15,7 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "axios": "^1.6.2",
     "cohere-ai": "^7.7.5",
     "connect-mongo": "^5.1.0",
@@ -49,6 +50,7 @@
     "@types/passport": "^1.0.17",
     "@types/supertest": "^7.2.0",
     "jest": "^30.4.2",
+    "mongodb-memory-server": "^10.4.3",
     "nodemon": "^3.1.11",
     "supertest": "^7.2.2",
     "ts-jest": "^29.4.11",
