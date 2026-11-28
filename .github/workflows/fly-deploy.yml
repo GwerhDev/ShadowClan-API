@@ -5,9 +5,34 @@ on:
   push:
     branches:
       - main
+  pull_request:
+
 jobs:
+  test:
+    name: Typecheck & tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.13.0
+          cache: npm
+      # Binario de MongoDB que usan los tests de integración (mongodb-memory-server).
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: mongodb-binaries-${{ runner.os }}-
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm test -- --ci
+
   deploy:
     name: Deploy app
+    # Solo se despliega si pasan los tests, y solo desde main (no en PRs).
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # Un deploy colgado (p. ej. subiendo capas al registry de Fly) se corta solo.
     timeout-minutes: 20
