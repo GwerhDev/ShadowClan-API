@@ -11,6 +11,8 @@ const matchSchema = new Schema<IMatch>({
 export const shadowWarSchema = new Schema<IShadowWar>({
   clan:      { type: Schema.Types.ObjectId, ref: 'Clan', default: null },
   date:      { type: Date, required: true },
+  // Sin valor = 'squads' (todo el historial previo al 25v25). Ver helpers/swFormat.
+  format:    { type: String, enum: ['squads', 'unified'], default: 'squads' },
   result:    { type: String },
   enemyClan: { type: Schema.Types.ObjectId, ref: 'Clan' },
   battle: {

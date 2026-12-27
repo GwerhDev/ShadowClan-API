@@ -6,6 +6,7 @@ import Clan          from '../../models/Clan';
 import { resolveClanRead, resolveClanWrite } from '../../helpers/clanScope';
 import { handleError } from '../../helpers/http';
 import { completeExpiredActivities } from '../../helpers/autoComplete';
+import { formatFor, emptyBattle } from '../../helpers/swFormat';
 
 const router = Router();
 
@@ -88,11 +89,11 @@ router.post('/', async (req: Request, res: Response): Promise<void> => {
     const validResult = ['victory', 'defeat', 'draw'].includes(result ?? '') ? result : 'pending';
 
     if (type === 'shadow_war') {
-      const empty = () => Array(3).fill(null).map(() => ({ group1: { character: [] }, group2: { character: [] }, result: 'pending' }));
+      const format = formatFor('shadow_war', parsedDate);
       const sw = await new ShadowWar({
         clan: clanId, date: parsedDate, enemyClan: enemyClanId,
         result: validResult, completed: true, confirmed: [],
-        battle: { exalted: empty(), eminent: empty(), famed: empty(), proud: empty() },
+        format, battle: emptyBattle(format),
       }).save();
       const populated = await ShadowWar.findById(sw._id).populate('enemyClan');
       res.status(201).json({ ...populated!.toObject(), type: 'shadow_war' }); return;

@@ -75,8 +75,12 @@ export interface IBattle {
   proud: IMatch[];
 }
 
+/** squads = 3 partidas 8v8 por sala (clásico); unified = una batalla 25v25 por sala (desde el parche 5.2). */
+export type SWFormat = 'squads' | 'unified';
+
 export interface IShadowWar extends Document {
   clan?: Types.ObjectId;
+  format?: SWFormat;
   date: Date;
   result?: MatchResult;
   enemyClan?: Types.ObjectId;

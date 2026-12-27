@@ -12,6 +12,7 @@ import { populateShadowWar as pop, applyResponse, SW_CATEGORIES } from '../../he
 import { emitToClan, emitToCharacterOwners } from '../../socket';
 import { completeExpiredActivities, completeExpiredById, isPastActivityDate } from '../../helpers/autoComplete';
 import type { SWKindConfig } from '../../helpers/activityKinds';
+import { formatFor, formatOf, emptyBattle, normalizeBattle } from '../../helpers/swFormat';
 
 /**
  * Router de gestión (líderes/oficiales) para instancias con formación de Guerra Sombría.
@@ -69,10 +70,11 @@ export function createSWManagementRouter(cfg: SWKindConfig): Router {
       const { characterId, date, enemyClan } = parse(V.shadowWarCreate, req.body);
       const clanId = await resolveClanWrite(req.user!, characterId);
       if (clanId === false) { res.status(403).json({ message: message.admin.permissionDenied }); return; }
-      const emptyMatches = () => Array(3).fill(null).map(() => ({ group1: { character: [] }, group2: { character: [] }, result: 'pending' }));
+      const when   = new Date(date + 'T12:00:00Z');
+      const format = formatFor(kind, when);
       const created = await new Model({
-        clan: clanId ?? null, date: new Date(date + 'T12:00:00Z'), enemyClan: enemyClan ?? null, confirmed: [], result: 'pending',
-        battle: { exalted: emptyMatches(), eminent: emptyMatches(), famed: emptyMatches(), proud: emptyMatches() },
+        clan: clanId ?? null, date: when, enemyClan: enemyClan ?? null, confirmed: [], result: 'pending',
+        format, battle: emptyBattle(format),
       }).save();
       const populated = await pop(Model.findById(created._id) as any);
       try {
@@ -105,8 +107,9 @@ export function createSWManagementRouter(cfg: SWKindConfig): Router {
       if (date !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(date)) doc.date = new Date(date + 'T12:00:00Z');
       if (enemyClan !== undefined) (doc as any).enemyClan = enemyClan || null;
       if (result    !== undefined) doc.result = result;
-      if (battle    !== undefined) doc.battle = battle as any;
-      if (finalBattle !== undefined) (doc as any).finalBattle = finalBattle;
+      // El formato queda fijo al crear la instancia; la formación se ajusta a él.
+      if (battle    !== undefined) doc.battle = normalizeBattle(battle, formatOf(doc)) as any;
+      if (finalBattle !== undefined) (doc as any).finalBattle = finalBattle && normalizeBattle(finalBattle, formatOf(doc));
       // `completed` no se edita a mano: depende de la fecha (helpers/autoComplete).
       if (date !== undefined) doc.completed = isPastActivityDate(doc.date, new Date(), kind);
       const updated    = await doc.save();

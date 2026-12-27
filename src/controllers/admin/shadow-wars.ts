@@ -1,10 +1,11 @@
 import { Router, type Request, type Response } from 'express';
 import ShadowWar from '../../models/ShadowWar';
 import { handleError } from '../../helpers/http';
+import { formatFor } from '../../helpers/swFormat';
 
 const router = Router();
 
-const SW_FIELDS = ['clan', 'date', 'enemyClan', 'result', 'battle', 'finalBattle', 'confirmed', 'declined'] as const;
+const SW_FIELDS = ['clan', 'date', 'format', 'enemyClan', 'result', 'battle', 'finalBattle', 'confirmed', 'declined'] as const;
 function pickSW(body: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const k of SW_FIELDS) if (body[k] !== undefined) out[k] = body[k];
@@ -50,7 +51,11 @@ router.get('/:id', async (req: Request, res: Response): Promise<void> => {
 
 router.post('/', async (req: Request, res: Response): Promise<void> => {
   try {
-    const sw = new ShadowWar(pickSW(req.body ?? {}));
+    const data = pickSW(req.body ?? {});
+    if (data.format !== 'squads' && data.format !== 'unified') {
+      data.format = formatFor('shadow_war', data.date ? new Date(data.date as string) : new Date());
+    }
+    const sw = new ShadowWar(data);
     await sw.save();
     res.status(201).json(sw);
   } catch (err) { handleError(res, err); }

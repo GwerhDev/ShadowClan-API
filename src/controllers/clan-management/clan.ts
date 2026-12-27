@@ -541,7 +541,7 @@ router.post('/:clanId/auto-assign', async (req: Request, res: Response): Promise
       res.status(403).json({ message: 'Se requiere ser líder u oficial del clan' }); return;
     }
 
-    const { type, formation } = req.body as { type?: string; formation?: any };
+    const { type, formation, format } = req.body as { type?: string; formation?: any; format?: string };
     if (type !== 'accursed-tower' && type !== 'shadow-war') {
       res.status(400).json({ message: 'Tipo inválido. Use "accursed-tower" o "shadow-war"' }); return;
     }
@@ -559,7 +559,7 @@ router.post('/:clanId/auto-assign', async (req: Request, res: Response): Promise
     const { autoAssignAT, autoAssignSW } = await import('../../helpers/autoAssign');
     const result = type === 'accursed-tower'
       ? autoAssignAT(members)
-      : autoAssignSW(members, formation ?? undefined);
+      : autoAssignSW(members, formation ?? undefined, format === 'unified' ? 'unified' : 'squads');
     res.status(200).json(result);
   } catch (err) { handleError(res, err); }
 });

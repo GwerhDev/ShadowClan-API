@@ -39,7 +39,7 @@ async function loadInstance(kind: SWKind, instanceId: string) {
   assertObjectId(instanceId, 'instanceId');
   await completeExpiredById(kind, instanceId);
   const doc = await SW_KINDS[kind].Model.findById(instanceId)
-    .select('clan date result enemyClan completed battle finalBattle confirmed declined')
+    .select('clan date format result enemyClan completed battle finalBattle confirmed declined')
     .populate('enemyClan', 'name');
   if (!doc) throw new ToolError(`No existe esa instancia de ${KIND_LABEL[kind]}.`);
   return doc;
@@ -55,6 +55,7 @@ function instanceView(kind: SWKind, doc: IShadowWar) {
     enemyClan: enemy?.name ?? null,
     result: doc.result ?? 'pending',
     completed: !!doc.completed,
+    format: doc.format === 'unified' ? '25v25' : '3 × 8v8',
   };
 }
 

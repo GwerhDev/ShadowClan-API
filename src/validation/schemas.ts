@@ -12,7 +12,7 @@ const slot = z
   .union([objectId, z.object({ _id: objectId }).passthrough(), z.null()])
   .transform(v => (v && typeof v === 'object' ? v._id : v));
 
-const slotList = z.array(slot).max(10);
+const slotList = z.array(slot).max(25); // 25 = grupo único de la Guerra Sombría 25v25
 
 const match = z.object({
   group1: z.object({ character: slotList.default([]) }).default({ character: [] }),

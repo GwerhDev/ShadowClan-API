@@ -49,13 +49,42 @@ export function autoAssignAT(members: Member[]) {
   return { group1: ids(g1), group2: ids(g2), group3: ids(g3) }
 }
 
-// ── Shadow War: 4 tiers × 3 matches × 2 groups × 4 slots ─────────────────────
+// ── Shadow War clásica (squads): 4 tiers × 3 matches × 2 groups × 4 slots ─────────────────────
 // Standard competitive strategy: best 24 → exalted (8 pts/match, 3×8=24=win)
 // Each tier gets the next best 24 by score. Empty slots remain when fewer members.
 //
 // If existingBattle is provided, already-assigned members are preserved and only
 // empty slots are filled with the remaining unassigned pool (partial fill mode).
-export function autoAssignSW(members: Member[], existingBattle?: Record<string, any[]>) {
+// ── Shadow War 25v25 (formato unified): 4 tiers × 1 batalla × 25 ─────────────
+// Los mejores 25 por puntaje → sublime, los siguientes 25 → eminente, etc.
+// Con existingBattle se respetan los ya asignados y solo se completan los cupos libres.
+const UNIFIED_SIZE = 25
+
+function autoAssignUnified(members: Member[], existingBattle?: Record<string, any[]>) {
+  const tierNames = ['exalted', 'eminent', 'famed', 'proud'] as const
+  const idOf = (c: any) => String(typeof c === 'object' ? (c._id ?? c) : c)
+  const kept: Record<string, string[]> = {}
+  const assigned = new Set<string>()
+  for (const tier of tierNames) {
+    kept[tier] = ((existingBattle?.[tier]?.[0]?.group1?.character ?? []) as any[]).filter(Boolean).map(idOf).slice(0, UNIFIED_SIZE)
+    kept[tier].forEach(id => assigned.add(id))
+  }
+  const pool = members
+    .filter(m => !assigned.has(String(m._id)))
+    .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+  let poolIdx = 0
+  const result: Record<string, any[]> = {}
+  for (const tier of tierNames) {
+    const free = UNIFIED_SIZE - kept[tier].length
+    const add = pool.slice(poolIdx, poolIdx + free).map(m => String(m._id))
+    poolIdx += add.length
+    result[tier] = [{ group1: { character: [...kept[tier], ...add] }, group2: { character: [] } }]
+  }
+  return result
+}
+
+export function autoAssignSW(members: Member[], existingBattle?: Record<string, any[]>, format: 'squads' | 'unified' = 'squads') {
+  if (format === 'unified') return autoAssignUnified(members, existingBattle)
   const tierNames = ['exalted', 'eminent', 'famed', 'proud'] as const
   const result: Record<string, any[]> = {}
   const ids = (g: Member[]) => g.map(m => String(m._id))
